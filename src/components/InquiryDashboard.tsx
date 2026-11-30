@@ -102,82 +102,62 @@ export default function InquiryDashboard({
   const [isImporting, setIsImporting] = useState(false);
   const [importNotice, setImportNotice] = useState('');
 
-  const handleNaverBlogImport = (e: React.FormEvent) => {
+  // 제목/요약 텍스트로 교육 분야 카테고리 추정
+  const guessCategory = (text: string): { category: string; target: string; duration: string } => {
+    const t = (text || '').toLowerCase();
+    if (/(캠프|신입생|팀빌딩|오리엔테이션|새내기|엠티|MT)/.test(text)) return { category: 'FRESHMEN', target: '신입생', duration: '1박 2일' };
+    if (/(워크숍|워크샵|조직활성화|리더십|workshop)/.test(text)) return { category: 'CORPORATE', target: '임직원', duration: '당일 코스' };
+    if (/(취업|자소서|면접|진로|career|job|특강)/.test(text)) return { category: 'CAREER & VISION', target: '취업 준비생', duration: '1박 2일' };
+    if (/(소통|친절|매너|응대|서비스|CS)/.test(text)) return { category: 'COMMUNICATION', target: '응대 담당자', duration: '당일 코스' };
+    if (/(ai|gpt|챗지피티|디지털|프롬프트|생성형)/.test(t)) return { category: 'TECH', target: '재직자·대학생', duration: '1일 실습형' };
+    if (/(학습|공부|메타인지|자기주도)/.test(text)) return { category: 'LEARNING', target: '대학생·청소년', duration: '1박 2일' };
+    return { category: 'CAREER & VISION', target: '교육생 전원', duration: '1박 2일' };
+  };
+
+  const handleNaverBlogImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!naverBlogUrlToImport.trim()) return;
+    const url = naverBlogUrlToImport.trim();
+    if (!url) return;
 
     setIsImporting(true);
     setImportNotice('');
 
-    setTimeout(() => {
-      const url = naverBlogUrlToImport.trim();
-      let inferredTitle = '네이버 블로그 교육 실적 연동';
-      let inferredInst = '나우리 교육기관 파트너';
-      let inferredCategory = 'CAREER & VISION';
-      let inferredTarget = '대학생 및 청년 80명';
-      let inferredDuration = '1박 2일 캠프';
-      let inferredFeedback = '기존의 따분하고 일방적 주입식 교육을 완전히 탈피하여, 참여 전원이 시뮬레이션 게임처럼 몰입했던 최고의 맞춤식 동행 캠프였습니다!';
-      let inferredAuthor = '교육 담당 주임컨설턴트 후기';
+    try {
+      const res = await fetch(`/api/naver-post?url=${encodeURIComponent(url)}`);
+      const data = await res.json();
 
-      if (url.includes('camp') || url.includes('캠프')) {
-        inferredTitle = '신입생 라이프 & 행복 동행 대학 팀빌딩 캠프';
-        inferredCategory = 'FRESHMEN';
-        inferredTarget = '신입생 150명';
-        inferredDuration = '2박 3일';
-      } else if (url.includes('workshop') || url.includes('워크숍') || url.includes('워크샵') || url.includes('조직')) {
-        inferredTitle = '대성공 소통 촉진 및 리더십 강화 워크숍';
-        inferredCategory = 'CORPORATE';
-        inferredTarget = '임직원 및 실무 관리자 35명';
-        inferredDuration = '당일 코스';
-      } else if (url.includes('취업') || url.includes('career') || url.includes('job') || url.includes('특강')) {
-        inferredTitle = '밀착 1:1 자소서 완성 및 실전 면접 취업캠프';
-        inferredCategory = 'CAREER & VISION';
-        inferredTarget = '취업 준비 고학년생';
-        inferredDuration = '1박 2일';
-      } else if (url.includes('cs') || url.includes('소통') || url.includes('친절') || url.includes('매너')) {
-        inferredTitle = '신뢰를 전하는 명품 비즈니스 매너 및 가치 소통 워크숍';
-        inferredCategory = 'COMMUNICATION';
-        inferredTarget = '신입 사원 및 기관 유무선 응대자';
-        inferredDuration = '당일 코스 (8H)';
-      } else if (url.includes('ai') || url.includes('tech') || url.includes('디지털') || url.includes('gpt')) {
-        inferredTitle = 'ChatGPT & Gemini 활용 실전 프롬프트 기획서 작성 실무 특강';
-        inferredCategory = 'TECH';
-        inferredTarget = '재직자 및 대학 고학년 마케터 지원자';
-        inferredDuration = '1일 실습형';
-      } else if (url.includes('공부') || url.includes('학습') || url.includes('메타인지')) {
-        inferredTitle = '자기주도 1급 학습 동기부여 및 메타인지 노트 정리 콘서트';
-        inferredCategory = 'LEARNING';
-        inferredTarget = '학습 역량을 올리고 싶은 대학생 및 청소년';
-        inferredDuration = '1박 2일 (12H)';
+      if (data && data.ok) {
+        const title = (data.title || '나우리 교육 프로그램').trim();
+        const g = guessCategory(`${title} ${data.description || ''}`);
+
+        setCsId('');
+        setCsTitle(title);
+        if (!csInstitution.trim()) setCsInstitution('');
+        setCsCategory(g.category);
+        setCsTarget(g.target);
+        setCsDuration(g.duration);
+        setCsHighlight1('네이버 블로그 실제 후기 연계');
+        setCsHighlight2('교육 만족도 높은 실전 피드백');
+        setCsHighlight3('나우리 맞춤 교보재 제공');
+        setCsFeedback((data.description || '').trim() || '참여 전원이 몰입한 맞춤식 동행 교육이었습니다.');
+        setCsFeedbackAuthor('네이버 블로그 현장 기록');
+        setCsBlogUrl(url);
+        if (data.image) setCsImage(data.image);
+
+        setImportNotice('✨ 블로그 글의 실제 제목·대표사진·요약을 가져왔어요! 기관명·대상·만족도 등 빈 칸을 확인·수정하고 아래 [등록] 버튼을 눌러 확정하세요.');
+        setCsMode('create');
       } else {
-        inferredTitle = '나우리 교육컨설팅 맞춤형 교육 프로그램';
+        setCsBlogUrl(url);
+        setCsMode('create');
+        setImportNotice(`⚠️ 블로그 글 정보를 가져오지 못했어요. 글이 전체공개인지 확인하거나 아래 양식에 직접 입력해 주세요. (${data?.error || ''})`);
       }
-
-      setCsId('');
-      setCsTitle(inferredTitle);
-      setCsInstitution(inferredInst);
-      setCsCategory(inferredCategory);
-      setCsTarget(inferredTarget);
-      setCsDuration(inferredDuration);
-      setCsHighlight1('네이버 블로그 실시간 취재 후기 연계');
-      setCsHighlight2('교육 만족도 완벽 실전 피드백 달성');
-      setCsHighlight3('나우리만의 교구재 및 교재 맞춤식 증정');
-      setCsFeedback(inferredFeedback);
-      setCsFeedbackAuthor(inferredAuthor);
+    } catch (err) {
       setCsBlogUrl(url);
-
-      const stockUrls = [
-        'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&q=80&w=800'
-      ];
-      setCsImage(stockUrls[Math.floor(Math.random() * stockUrls.length)]);
-      
-      setIsImporting(false);
-      setImportNotice('✨ [블로그 데이터 동기화 완료!] 블로그 글의 핵심 정보와 이미지가 아래 작성 칸에 자동 세팅되었습니다. 확인 후 변경할 곳을 마음껏 다듬고 하단 [새 교육실적 등록하기] 버튼을 눌러 확정해 주세요.');
       setCsMode('create');
-    }, 1200);
+      setImportNotice('⚠️ 네트워크 오류로 가져오지 못했어요. 아래 양식에 직접 입력해 주세요.');
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   const handleSaveCaseStudy = (e: React.FormEvent) => {
@@ -692,7 +672,7 @@ export default function InquiryDashboard({
                   <h4 className="text-xs font-black text-emerald-900">네이버 블로그 교육 실적 간편 추출 연동기</h4>
                 </div>
                 <p className="text-[11px] text-emerald-700 leading-relaxed max-w-2xl mb-4">
-                  나우리교육컨설팅 네이버 블로그 포스팅 후기 링크를 붙여넣으세요. 실시간으로 주소를 자동 인공지능 정밀 분석하여 <strong>제목, 의뢰 기관, 최적의 교육 카테고리, 대표 사진 및 참여 고객 담당자 생생 정보</strong>로 1초 만에 구성하여 아래 실적 등록 양식을 선제 세팅해 드립니다!
+                  나우리교육컨설팅 네이버 블로그 포스팅 링크를 붙여넣으세요. 해당 글의 <strong>실제 제목, 대표 사진, 요약 내용</strong>을 불러와 아래 실적 등록 양식을 자동으로 채워드립니다. (기관명·대상·만족도 등은 확인 후 직접 다듬어 주세요.)
                 </p>
 
                 <form onSubmit={handleNaverBlogImport} className="flex gap-2 max-w-3xl">

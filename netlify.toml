@@ -10,6 +10,12 @@
   to = "/.netlify/functions/naver-blog"
   status = 200
 
+# 블로그 글 1건 자동 추출(관리자 실적 등록용)
+[[redirects]]
+  from = "/api/naver-post"
+  to = "/.netlify/functions/naver-post"
+  status = 200
+
 # SPA(단일 페이지 앱) 라우팅: 그 외 모든 경로는 index.html 로
 [[redirects]]
   from = "/*"
