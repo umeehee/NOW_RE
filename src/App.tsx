@@ -49,6 +49,10 @@ export default function App() {
   const [selectedCase, setSelectedCase] = useState<CaseStudy | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [selectedCaseCategory, setSelectedCaseCategory] = useState<string>('ALL');
+  const [visibleCaseCount, setVisibleCaseCount] = useState<number>(3);
+
+  // 카테고리 바뀌면 다시 3개부터
+  useEffect(() => { setVisibleCaseCount(3); }, [selectedCaseCategory]);
 
   // Form State
   const [institutionName, setInstitutionName] = useState<string>('');
@@ -318,6 +322,8 @@ ${message || '(기타 요청사항 없음)'}
     }
   };
 
+  const filteredCases = cases.filter(cs => selectedCaseCategory === 'ALL' || cs.category === selectedCaseCategory);
+
   return (
     <div className="font-sans antialiased text-brand-text bg-brand-bg relative selection:bg-brand-primary selection:text-white" id="nauri-applet-root">
       
@@ -579,7 +585,7 @@ ${message || '(기타 요청사항 없음)'}
             ))}
           </div>
 
-          {cases.filter(cs => selectedCaseCategory === 'ALL' || cs.category === selectedCaseCategory).length === 0 ? (
+          {filteredCases.length === 0 ? (
             <div className="text-center py-16 bg-white rounded-3xl border border-slate-200/80 p-8 flex flex-col items-center justify-center max-w-xl mx-auto shadow-sm">
               <span className="text-4xl">🌟</span>
               <p className="text-sm font-black text-brand-text mt-3">아직 해당 카테고리에 등록된 교육 실적이 없습니다.</p>
@@ -589,8 +595,8 @@ ${message || '(기타 요청사항 없음)'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {cases
-                .filter(cs => selectedCaseCategory === 'ALL' || cs.category === selectedCaseCategory)
+              {filteredCases
+                .slice(0, visibleCaseCount)
                 .map((cs) => (
                   <div 
                     key={cs.id}
@@ -650,6 +656,29 @@ ${message || '(기타 요청사항 없음)'}
                     </div>
                   </div>
                 ))}
+            </div>
+          )}
+
+          {/* 더보기 / 접기 */}
+          {filteredCases.length > 3 && (
+            <div className="flex justify-center mt-10">
+              {visibleCaseCount < filteredCases.length ? (
+                <button
+                  onClick={() => setVisibleCaseCount(c => c + 3)}
+                  className="px-7 py-3 bg-white border border-brand-border hover:border-brand-primary hover:text-brand-primary rounded-full text-sm font-black text-brand-text shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  더보기 (+{Math.min(3, filteredCases.length - visibleCaseCount)})
+                  <ChevronRight className="w-4 h-4 rotate-90" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setVisibleCaseCount(3)}
+                  className="px-7 py-3 bg-white border border-brand-border hover:border-brand-primary hover:text-brand-primary rounded-full text-sm font-black text-brand-text shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  접기
+                  <ChevronRight className="w-4 h-4 -rotate-90" />
+                </button>
+              )}
             </div>
           )}
         </div>
