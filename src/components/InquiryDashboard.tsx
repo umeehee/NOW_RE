@@ -4,9 +4,11 @@
  */
 
 import { Inquiry, CaseStudy } from '../types';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FileText, Trash2, Clock, CheckCircle2, User, HelpCircle, Eye, Printer, XSquare, Lock, Unlock, Key, Plus, Sparkles, Link2, BookOpen, Layers } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { hasSupabase } from '../lib/supabase';
+import * as db from '../lib/db';
 
 interface InquiryDashboardProps {
   inquiries: Inquiry[];
@@ -22,7 +24,10 @@ interface InquiryDashboardProps {
   studentCount: string;
   setStudentCount: (v: string) => void;
   cases?: CaseStudy[];
-  setCases?: React.Dispatch<React.SetStateAction<CaseStudy[]>>;
+  onAddCase: (data: Omit<CaseStudy, 'id'>) => void;
+  onUpdateCase: (id: string, data: Omit<CaseStudy, 'id'>) => void;
+  onDeleteCase: (id: string) => void;
+  onLoadInquiries: () => void;
 }
 
 export default function InquiryDashboard({ 
@@ -39,14 +44,40 @@ export default function InquiryDashboard({
   studentCount,
   setStudentCount,
   cases = [],
-  setCases
+  onAddCase,
+  onUpdateCase,
+  onDeleteCase,
+  onLoadInquiries
 }: InquiryDashboardProps) {
   const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return sessionStorage.getItem('nauri_admin_authenticated') === 'true';
-  });
-  const [passcode, setPasscode] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [email, setEmail] = useState('');
+  const [passcode, setPasscode] = useState(''); // 서버 모드에서는 비밀번호로 사용
   const [isError, setIsError] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authMsg, setAuthMsg] = useState('');
+
+  // 로그인 상태 추적: 서버 모드는 Supabase 세션, 아니면 기존 방식
+  useEffect(() => {
+    if (hasSupabase) {
+      db.getSessionEmail().then((e) => setIsAuthenticated(Boolean(e)));
+      const unsub = db.onAuthChange((signedIn) => setIsAuthenticated(signedIn));
+      return unsub;
+    } else {
+      setIsAuthenticated(sessionStorage.getItem('nauri_admin_authenticated') === 'true');
+    }
+  }, []);
+
+  // 로그인되면 서버에서 문의 목록 불러오기
+  useEffect(() => {
+    if (isAuthenticated && hasSupabase) {
+      onLoadInquiries();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
+  // 편집 중인 실적의 기존 일정(schedule) 보존용
+  const [csSchedule, setCsSchedule] = useState<CaseStudy['schedule']>([]);
 
   // Custom Navigation and Manager States for Education Case Studies
   const [activeTab, setActiveTab] = useState<'inquiries' | 'cases'>('inquiries');
@@ -156,8 +187,6 @@ export default function InquiryDashboard({
       return;
     }
 
-    if (!setCases) return;
-
     const highlightsArray = [
       csHighlight1.trim() || '대면 실전 완벽 피드백 제공',
       csHighlight2.trim() || '맞춤형 콘텐츠 높은 학습 몰입도 성취',
@@ -169,45 +198,26 @@ export default function InquiryDashboard({
       { day: '2일차', title: '고품격 참여 실무 시뮬레이션', desc: '주도적 교재 분석 및 1:1 심층 코칭 완수' }
     ];
 
+    const data: Omit<CaseStudy, 'id'> = {
+      title: csTitle.trim(),
+      institution: csInstitution.trim(),
+      category: csCategory,
+      image: csImage.trim() || 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=800',
+      satisfaction: parseFloat(csSatisfaction) || 4.8,
+      target: csTarget.trim() || '교육생 전원',
+      duration: csDuration.trim() || '1박 2일',
+      highlights: highlightsArray,
+      feedback: csFeedback.trim() || '강사분들이 성의있게 맞춤 지도를 진행해주셔서 아주 깊은 울림과 실질 성과를 도출했습니다. 다음에도 꼭 다시 부를 예정입니다.',
+      feedbackAuthor: csFeedbackAuthor.trim() || '교육 의뢰 담당자',
+      schedule: (csMode === 'edit' && csSchedule && csSchedule.length) ? csSchedule : defaultSchedule,
+      blogUrl: csBlogUrl.trim() || undefined
+    };
+
     if (csMode === 'edit' && csId) {
-      setCases(prev => prev.map(item => {
-        if (item.id === csId) {
-          return {
-            ...item,
-            title: csTitle.trim(),
-            institution: csInstitution.trim(),
-            category: csCategory,
-            image: csImage.trim() || 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=800',
-            satisfaction: parseFloat(csSatisfaction) || 4.8,
-            target: csTarget.trim() || '교육생 전원',
-            duration: csDuration.trim() || '1박 2일',
-            highlights: highlightsArray,
-            feedback: csFeedback.trim() || '강사분들이 성의있게 맞춤 지도를 진행해주셔서 아주 깊은 울림과 실질 성과를 도출했습니다. 다음에도 꼭 다시 부를 예정입니다.',
-            feedbackAuthor: csFeedbackAuthor.trim() || '교육 의뢰 담당자',
-            blogUrl: csBlogUrl.trim() || undefined
-          };
-        }
-        return item;
-      }));
+      onUpdateCase(csId, data);
       alert('교육 실적 수정이 정상 완료되어 사이트에 즉시 반영되었습니다!');
     } else {
-      const newId = 'case-' + Date.now();
-      const newCase: CaseStudy = {
-        id: newId,
-        title: csTitle.trim(),
-        institution: csInstitution.trim(),
-        category: csCategory,
-        image: csImage.trim() || 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&q=80&w=800',
-        satisfaction: parseFloat(csSatisfaction) || 4.8,
-        target: csTarget.trim() || '교육생 전원',
-        duration: csDuration.trim() || '1박 2일',
-        highlights: highlightsArray,
-        feedback: csFeedback.trim() || '강사분들이 성의있게 맞춤 지도를 진행해주셔서 아주 깊은 울림과 실질 성과를 도출했습니다. 다음에도 꼭 다시 부를 예정입니다.',
-        feedbackAuthor: csFeedbackAuthor.trim() || '교육 의뢰 담당자',
-        schedule: defaultSchedule,
-        blogUrl: csBlogUrl.trim() || undefined
-      };
-      setCases(prev => [newCase, ...prev]);
+      onAddCase(data);
       alert('새로운 교육 실적이 정상 추가되었습니다! 이제 메인 화면 최하단 [교육 실적] 항목에서 확인하고 클릭해서 상세 타임라인과 블로그 연계가 바로 작동합니다.');
     }
 
@@ -229,14 +239,14 @@ export default function InquiryDashboard({
     setCsFeedback(cs.feedback);
     setCsFeedbackAuthor(cs.feedbackAuthor);
     setCsBlogUrl(cs.blogUrl || '');
+    setCsSchedule(cs.schedule || []);
     setCsMode('edit');
   };
 
   const handleDeleteCaseStudy = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!setCases) return;
     if (confirm('이 교육 실적(성공 사례)을 삭제하시겠습니까? 데이터가 초기화됩니다.')) {
-      setCases(prev => prev.filter(item => item.id !== id));
+      onDeleteCase(id);
     }
   };
 
@@ -255,28 +265,43 @@ export default function InquiryDashboard({
     setCsFeedback('');
     setCsFeedbackAuthor('');
     setCsBlogUrl('');
+    setCsSchedule([]);
     setCsMode('list');
     setImportNotice('');
   };
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPass = passcode.trim();
-    // Accept 'umeehee' or '1122' or '0518' as master passcodes
-    if (cleanPass === 'umeehee' || cleanPass === '1122' || cleanPass === '0518') {
-      setIsAuthenticated(true);
-      sessionStorage.setItem('nauri_admin_authenticated', 'true');
-      setIsError(false);
+    if (hasSupabase) {
+      // 서버 인증: 이메일 + 비밀번호
+      setAuthLoading(true);
+      setAuthMsg('');
+      const res = await db.signIn(email.trim(), passcode);
+      setAuthLoading(false);
+      if (res.ok) {
+        setIsError(false);
+        setPasscode('');
+      } else {
+        setIsError(true);
+        setAuthMsg('이메일 또는 비밀번호가 올바르지 않습니다.');
+        setTimeout(() => setIsError(false), 2500);
+      }
     } else {
+      // 서버(Supabase)가 아직 연결되지 않은 상태 — 로그인 불가.
+      // (보안을 위해 코드에 비밀번호를 넣어두지 않습니다.)
       setIsError(true);
+      setAuthMsg('관리자 로그인은 서버(Supabase) 연결 후 사용할 수 있습니다. 설정 가이드를 확인해 주세요.');
       setPasscode('');
-      setTimeout(() => setIsError(false), 2000);
     }
   };
 
-  const handleLock = () => {
+  const handleLock = async () => {
+    if (hasSupabase) {
+      await db.signOut();
+    } else {
+      sessionStorage.removeItem('nauri_admin_authenticated');
+    }
     setIsAuthenticated(false);
-    sessionStorage.removeItem('nauri_admin_authenticated');
     setSelectedInquiry(null);
   };
 
@@ -319,7 +344,7 @@ export default function InquiryDashboard({
             <FileText className="text-brand-primary w-6 h-6" /> 내 맞춤 견적 신청 내역
           </h3>
           <p className="text-xs text-brand-text-muted mt-1">
-            신청하신 상담 및 맞춤 커리큘럼 제안서를 실시간으로 추적 가능합니다. (브라우저 로컬 저장)
+            신청하신 상담 및 맞춤 커리큘럼 제안서를 실시간으로 추적 가능합니다. {hasSupabase ? '(관리자 전용 보안 서버 저장)' : '(브라우저 로컬 저장)'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -342,18 +367,31 @@ export default function InquiryDashboard({
           <div className="w-12 h-12 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center mb-3">
             <Lock className="w-6 h-6" />
           </div>
-          <h4 className="text-sm font-bold text-brand-text">나우리 고객/관리자 전용 기밀 암호 인증</h4>
+          <h4 className="text-sm font-bold text-brand-text">나우리 관리자 전용 로그인</h4>
           <p className="text-xs text-brand-text-muted mt-1 max-w-sm leading-relaxed text-center">
-            본 대시보드는 제안 정보 보호를 위해 실시간 이중 잠금 상태입니다.<br />
-            아래에 설정된 전용 코드를 입력하여 잠금을 푸실 수 있습니다.
+            본 대시보드는 제안 정보 보호를 위해 보안 서버 인증으로 잠겨 있습니다.<br />
+            {hasSupabase ? '관리자 이메일과 비밀번호로 로그인해 주세요.' : '관리자 로그인은 서버 연결 후 사용할 수 있습니다.'}
           </p>
-          
+
           <form onSubmit={handleUnlock} className="w-full mt-5 space-y-3">
+            {hasSupabase && (
+              <div className="relative">
+                <input
+                  type="email"
+                  placeholder="관리자 이메일"
+                  value={email}
+                  autoComplete="username"
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-brand-primary bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 text-center font-bold transition-all"
+                />
+              </div>
+            )}
             <div className="relative">
-              <input 
+              <input
                 type="password"
-                placeholder="인증 암호를 입력하세요"
+                placeholder={hasSupabase ? '비밀번호' : '인증 암호를 입력하세요'}
                 value={passcode}
+                autoComplete="current-password"
                 onChange={(e) => setPasscode(e.target.value)}
                 className={`w-full text-xs px-3.5 py-2.5 pr-10 rounded-xl border focus:outline-none focus:ring-2 focus:ring-brand-primary/20 text-center font-bold tracking-widest transition-all ${
                   isError ? 'border-red-500 bg-red-50 focus:border-red-500' : 'border-slate-200 focus:border-brand-primary bg-slate-50'
@@ -363,19 +401,20 @@ export default function InquiryDashboard({
                 <Key className="w-4 h-4" />
               </div>
             </div>
-            
+
             {isError && (
-              <p className="text-[10px] text-red-500 font-bold animate-pulse">💡 암호가 올바르지 않습니다. 다시 확인해 주세요!</p>
+              <p className="text-[10px] text-red-500 font-bold animate-pulse">💡 {authMsg || '정보가 올바르지 않습니다. 다시 확인해 주세요!'}</p>
             )}
 
             <button
               type="submit"
-              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              disabled={authLoading}
+              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-[0.98] cursor-pointer"
             >
-              🔐 안전 잠금 해제하기
+              {authLoading ? '로그인 중...' : '🔐 안전 잠금 해제하기'}
             </button>
             <span className="block text-[10px] text-slate-400 font-medium">
-              ※ 본 대시보드는 제안서 보안 기밀 보호 구역입니다. 나우리 대표이사 또는 담당 컨설턴트가 발급해 드린 개별 인증코드로 잠금해제 후 조회할 수 있습니다.
+              ※ 본 대시보드는 제안서 보안 기밀 보호 구역입니다. 나우리 대표이사 또는 담당 컨설턴트만 조회할 수 있습니다.
             </span>
           </form>
         </div>

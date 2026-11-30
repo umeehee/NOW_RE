@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Phone, Mail, MessageSquare, Share2, Heart, Sparkles, Users, GraduationCap, 
@@ -16,44 +16,34 @@ import { CaseStudy, Inquiry } from './types';
 import ReviewModal from './components/ReviewModal';
 import ProgramSelector from './components/ProgramSelector';
 import InquiryDashboard from './components/InquiryDashboard';
+import { hasSupabase } from './lib/supabase';
+import * as db from './lib/db';
+
+type BlogPost = { title: string; link: string; pubDate: string };
 
 export default function App() {
-  // State for initial local storage inquiries or sample mock data
-  const [inquiries, setInquiries] = useState<Inquiry[]>(() => {
-    const saved = localStorage.getItem('nauri_inquiries');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return [];
-      }
-    }
-    // Return empty by default so other visitors see a completely blank, private dashboard
-    return [];
-  });
+  // 견적 문의 목록. 서버 모드에서는 관리자 로그인 후 대시보드가 불러옵니다.
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
 
-  // Persist inquiries
+  // 서버 미설정(localStorage) 모드에서만 문의를 로컬에 보관
   useEffect(() => {
-    localStorage.setItem('nauri_inquiries', JSON.stringify(inquiries));
+    if (!hasSupabase) {
+      localStorage.setItem('nauri_inquiries', JSON.stringify(inquiries));
+    }
   }, [inquiries]);
 
-  // Dynamic Case Studies (교육 실적) State
-  const [cases, setCases] = useState<CaseStudy[]>(() => {
-    const saved = localStorage.getItem('nauri_cases');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    return caseStudies;
-  });
+  // 교육 실적(교육 실적) — 기본값으로 시작, 로드 후 서버/로컬 값으로 교체
+  const [cases, setCases] = useState<CaseStudy[]>(caseStudies);
 
-  // Persist Case Studies
+  // 서버 미설정(localStorage) 모드에서만 실적을 로컬에 보관
   useEffect(() => {
-    localStorage.setItem('nauri_cases', JSON.stringify(cases));
+    if (!hasSupabase) {
+      localStorage.setItem('nauri_cases', JSON.stringify(cases));
+    }
   }, [cases]);
+
+  // 네이버 블로그 실시간 피드
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
 
   // Modals state
   const [selectedCase, setSelectedCase] = useState<CaseStudy | null>(null);
@@ -78,47 +68,85 @@ export default function App() {
   const [isLiked, setIsLiked] = useState<boolean>(false);
   const [showShareNotification, setShowShareNotification] = useState<boolean>(false);
 
-  // Dynamic stats states that can be easily customized by the logged-in admin
-  const [curriculumCount, setCurriculumCount] = useState<string>(() => {
-    return localStorage.getItem('nauri_curriculum_count') || '14';
-  });
+  // 랜딩페이지 상단 통계 지표(관리자가 수정 가능) — 기본값으로 시작
+  const [curriculumCount, setCurriculumCount] = useState<string>('14');
+  const [careerYears, setCareerYears] = useState<string>('15+');
+  const [partnershipCount, setPartnershipCount] = useState<string>('100+');
+  const [lectureCount, setLectureCount] = useState<string>('500+');
+  const [studentCount, setStudentCount] = useState<string>('20,000+');
 
-  const [careerYears, setCareerYears] = useState<string>(() => {
-    return localStorage.getItem('nauri_career_years') || '15+';
-  });
+  // 최초 로드가 끝나기 전에는 저장(에코)하지 않도록 하는 플래그
+  const statsLoadedRef = useRef(false);
 
-  const [partnershipCount, setPartnershipCount] = useState<string>(() => {
-    return localStorage.getItem('nauri_partnership_count') || '100+';
-  });
-
-  const [lectureCount, setLectureCount] = useState<string>(() => {
-    return localStorage.getItem('nauri_lecture_count') || '500+';
-  });
-
-  const [studentCount, setStudentCount] = useState<string>(() => {
-    return localStorage.getItem('nauri_student_count') || '20,000+';
-  });
-
-  // Persist stats state
+  // 통계 지표 저장: 서버 모드는 DB(0.7초 디바운스), 아니면 localStorage
   useEffect(() => {
-    localStorage.setItem('nauri_curriculum_count', curriculumCount);
-  }, [curriculumCount]);
+    if (!statsLoadedRef.current) return;
+    if (hasSupabase) {
+      const t = setTimeout(() => {
+        db.saveStats({ curriculumCount, careerYears, partnershipCount, lectureCount, studentCount });
+      }, 700);
+      return () => clearTimeout(t);
+    } else {
+      localStorage.setItem('nauri_curriculum_count', curriculumCount);
+      localStorage.setItem('nauri_career_years', careerYears);
+      localStorage.setItem('nauri_partnership_count', partnershipCount);
+      localStorage.setItem('nauri_lecture_count', lectureCount);
+      localStorage.setItem('nauri_student_count', studentCount);
+    }
+  }, [curriculumCount, careerYears, partnershipCount, lectureCount, studentCount]);
 
+  // 최초 데이터 로드 + 실시간 구독 + 네이버 블로그 피드
   useEffect(() => {
-    localStorage.setItem('nauri_career_years', careerYears);
-  }, [careerYears]);
+    let active = true;
 
-  useEffect(() => {
-    localStorage.setItem('nauri_partnership_count', partnershipCount);
-  }, [partnershipCount]);
+    const applyStats = (s: db.SiteStats) => {
+      setCurriculumCount(s.curriculumCount);
+      setCareerYears(s.careerYears);
+      setPartnershipCount(s.partnershipCount);
+      setLectureCount(s.lectureCount);
+      setStudentCount(s.studentCount);
+    };
 
-  useEffect(() => {
-    localStorage.setItem('nauri_lecture_count', lectureCount);
-  }, [lectureCount]);
+    (async () => {
+      if (hasSupabase) {
+        const [c, s] = await Promise.all([db.fetchCases(), db.fetchStats()]);
+        if (!active) return;
+        if (c) setCases(c);
+        if (s) applyStats(s);
+      } else {
+        const si = localStorage.getItem('nauri_inquiries');
+        if (si) { try { setInquiries(JSON.parse(si)); } catch { /* noop */ } }
+        const sc = localStorage.getItem('nauri_cases');
+        if (sc) { try { setCases(JSON.parse(sc)); } catch { /* noop */ } }
+        setCurriculumCount(localStorage.getItem('nauri_curriculum_count') || '14');
+        setCareerYears(localStorage.getItem('nauri_career_years') || '15+');
+        setPartnershipCount(localStorage.getItem('nauri_partnership_count') || '100+');
+        setLectureCount(localStorage.getItem('nauri_lecture_count') || '500+');
+        setStudentCount(localStorage.getItem('nauri_student_count') || '20,000+');
+      }
+      statsLoadedRef.current = true;
+    })();
 
-  useEffect(() => {
-    localStorage.setItem('nauri_student_count', studentCount);
-  }, [studentCount]);
+    // 네이버 블로그 최신 글(서버리스 함수 경유)
+    fetch('/api/naver-blog')
+      .then((r) => r.json())
+      .then((d) => { if (active && d && d.ok && Array.isArray(d.posts)) setBlogPosts(d.posts); })
+      .catch(() => { /* 실패 시 기본 안내문 노출 */ });
+
+    const unsub = hasSupabase
+      ? db.subscribeToChanges(async (table) => {
+          if (table === 'cases') {
+            const c = await db.fetchCases();
+            if (c) setCases(c);
+          } else {
+            const s = await db.fetchStats();
+            if (s) applyStats(s);
+          }
+        })
+      : () => {};
+
+    return () => { active = false; unsub(); };
+  }, []);
 
   // Scroll logic for Sticky Header
   useEffect(() => {
@@ -151,7 +179,12 @@ export default function App() {
       assignedConsultant: '유미희 대표이사 직할 컨설턴트'
     };
 
-    setInquiries(prev => [newInq, ...prev]);
+    if (hasSupabase) {
+      // 서버 DB에 저장(관리자 로그인 후 대시보드에서 조회)
+      db.insertInquiry(newInq);
+    } else {
+      setInquiries(prev => [newInq, ...prev]);
+    }
 
     // Build pre-composed email for umeehee@naver.com
     const subjectText = `[나우리 교육 문의] ${institutionName} - ${applicantName}님 제안 신청`;
@@ -209,8 +242,51 @@ ${message || '(기타 요청사항 없음)'}
   };
 
   // Delete/Cancel Inquiry handler
-  const handleInquiryDelete = (id: string) => {
-    setInquiries(prev => prev.filter(x => x.id !== id));
+  const handleInquiryDelete = async (id: string) => {
+    if (hasSupabase) {
+      const ok = await db.deleteInquiry(id);
+      if (ok) setInquiries(prev => prev.filter(x => x.id !== id));
+    } else {
+      setInquiries(prev => prev.filter(x => x.id !== id));
+    }
+  };
+
+  // 관리자 로그인 후 문의 목록 불러오기(서버 모드)
+  const handleLoadInquiries = async () => {
+    if (hasSupabase) {
+      const list = await db.fetchInquiries();
+      if (list) setInquiries(list);
+    }
+  };
+
+  // 교육 실적 추가/수정/삭제 (서버 모드면 DB, 아니면 로컬 상태)
+  const handleAddCase = async (data: Omit<CaseStudy, 'id'>) => {
+    const newCase: CaseStudy = { ...data, id: 'case-' + Date.now() };
+    if (hasSupabase) {
+      const ok = await db.insertCase(newCase);
+      if (ok) setCases(prev => [newCase, ...prev]);
+    } else {
+      setCases(prev => [newCase, ...prev]);
+    }
+  };
+
+  const handleUpdateCase = async (id: string, data: Omit<CaseStudy, 'id'>) => {
+    const updated: CaseStudy = { ...data, id };
+    if (hasSupabase) {
+      const ok = await db.updateCase(updated);
+      if (ok) setCases(prev => prev.map(c => (c.id === id ? updated : c)));
+    } else {
+      setCases(prev => prev.map(c => (c.id === id ? updated : c)));
+    }
+  };
+
+  const handleCaseDelete = async (id: string) => {
+    if (hasSupabase) {
+      const ok = await db.deleteCase(id);
+      if (ok) setCases(prev => prev.filter(c => c.id !== id));
+    } else {
+      setCases(prev => prev.filter(c => c.id !== id));
+    }
   };
 
   const handleSelectCaseStudy = (cs: CaseStudy) => {
@@ -623,31 +699,55 @@ ${message || '(기타 요청사항 없음)'}
                     <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">실시간 연동</span>
                   </div>
                   <h3 className="text-base sm:text-lg font-black text-brand-text">네이버 공식 커뮤니티 소식</h3>
-                  
+
                   <div className="space-y-3">
-                    <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-brand-primary mt-1.5 shrink-0 animate-pulse-subtle" />
-                      <div>
-                        <p className="text-xs font-bold text-brand-text">실시간 대학 및 기업출강 아카이빙</p>
-                        <p className="text-[10px] text-brand-text-muted mt-0.5">전국 거점 대학 신입생/취업 캠프 및 워크숍 실황 사진</p>
-                      </div>
-                    </div>
+                    {blogPosts.length > 0 ? (
+                      blogPosts.slice(0, 4).map((post, i) => (
+                        <a
+                          key={post.link || i}
+                          href={post.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3 group"
+                        >
+                          <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${i === 0 ? 'bg-brand-primary animate-pulse-subtle' : i === 1 ? 'bg-brand-secondary' : 'bg-amber-500'}`} />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-brand-text group-hover:text-brand-primary transition-colors line-clamp-2">{post.title}</p>
+                            {post.pubDate && (
+                              <p className="text-[10px] text-brand-text-muted mt-0.5">
+                                {new Date(post.pubDate).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })} · 네이버 블로그
+                              </p>
+                            )}
+                          </div>
+                        </a>
+                      ))
+                    ) : (
+                      <>
+                        <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
+                          <div className="w-2 h-2 rounded-full bg-brand-primary mt-1.5 shrink-0 animate-pulse-subtle" />
+                          <div>
+                            <p className="text-xs font-bold text-brand-text">실시간 대학 및 기업출강 아카이빙</p>
+                            <p className="text-[10px] text-brand-text-muted mt-0.5">전국 거점 대학 신입생/취업 캠프 및 워크숍 실황 사진</p>
+                          </div>
+                        </div>
 
-                    <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-brand-secondary mt-1.5 shrink-0" />
-                      <div>
-                        <p className="text-xs font-bold text-brand-text">자체 개발 교육 키트 & 액티비티</p>
-                        <p className="text-[10px] text-brand-text-muted mt-0.5">교구재 언박싱 및 러닝 바이 두잉(Learning by Doing) 프로세스</p>
-                      </div>
-                    </div>
+                        <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
+                          <div className="w-2 h-2 rounded-full bg-brand-secondary mt-1.5 shrink-0" />
+                          <div>
+                            <p className="text-xs font-bold text-brand-text">자체 개발 교육 키트 & 액티비티</p>
+                            <p className="text-[10px] text-brand-text-muted mt-0.5">교구재 언박싱 및 러닝 바이 두잉(Learning by Doing) 프로세스</p>
+                          </div>
+                        </div>
 
-                    <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-                      <div>
-                        <p className="text-xs font-bold text-brand-text">유미희 대표의 직강 컨설팅 일기</p>
-                        <p className="text-[10px] text-brand-text-muted mt-0.5">기획 및 설계 피드백, 교육 효과성 증대를 위한 노하우 칼럼</p>
-                      </div>
-                    </div>
+                        <div className="p-3 bg-slate-50/50 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-3">
+                          <div className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                          <div>
+                            <p className="text-xs font-bold text-brand-text">유미희 대표의 직강 컨설팅 일기</p>
+                            <p className="text-[10px] text-brand-text-muted mt-0.5">기획 및 설계 피드백, 교육 효과성 증대를 위한 노하우 칼럼</p>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-brand-text-muted">
@@ -993,7 +1093,10 @@ ${message || '(기타 요청사항 없음)'}
             studentCount={studentCount}
             setStudentCount={setStudentCount}
             cases={cases}
-            setCases={setCases}
+            onAddCase={handleAddCase}
+            onUpdateCase={handleUpdateCase}
+            onDeleteCase={handleCaseDelete}
+            onLoadInquiries={handleLoadInquiries}
           />
 
         </div>
