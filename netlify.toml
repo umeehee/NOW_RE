@@ -1,0 +1,17 @@
+# Netlify 배포 설정
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+# 네이버 블로그 실시간 연동 함수 호출 경로
+[[redirects]]
+  from = "/api/naver-blog"
+  to = "/.netlify/functions/naver-blog"
+  status = 200
+
+# SPA(단일 페이지 앱) 라우팅: 그 외 모든 경로는 index.html 로
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
