@@ -16,6 +16,16 @@
   to = "/.netlify/functions/naver-post"
   status = 200
 
+# 블로그→실적 수동 동기화 실행
+[[redirects]]
+  from = "/api/sync-blog"
+  to = "/.netlify/functions/sync-blog"
+  status = 200
+
+# 블로그→실적 자동 동기화 (3시간마다)
+[functions."sync-blog-scheduled"]
+  schedule = "0 */3 * * *"
+
 # SPA(단일 페이지 앱) 라우팅: 그 외 모든 경로는 index.html 로
 [[redirects]]
   from = "/*"
