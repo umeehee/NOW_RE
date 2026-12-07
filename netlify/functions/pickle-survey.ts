@@ -11,6 +11,8 @@
 import { getStore } from '@netlify/blobs';
 
 const QN = 5;
+// 이 시각(ms) 이전 응답은 결과에서 빼요. 설문을 0명으로 리셋할 때 현재 시각으로 바꾸면 됩니다.
+const RESET_AT = 1796644601729; // 2026-12-07 20:56 KST 리셋
 const MAX_LEN = 40;
 
 const json = (body: unknown, status = 200) =>
@@ -42,7 +44,7 @@ export default async (req: Request) => {
     const blobs = all.filter((b) => showTest || !b.key.startsWith('test-'));
     const rows = (
       await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' }).catch(() => null)))
-    ).filter(Boolean);
+    ).filter((r: any) => r && r.t >= RESET_AT);
     return json({ n: rows.length, rows });
   }
 
