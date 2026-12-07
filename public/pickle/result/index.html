@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>실시간 결과 · 나의 피클 활용 레벨은?</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{--navy:#14213D;--teal:#1F7A72;--teal2:#2FA597;--gold:#C9A227;--mint:#E6F2F0;--cream:#FBF5E3;--bg:#F3F5F8;--line:#DDE2EA;--gray:#4A5568;--mute:#8A94A6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--navy);word-break:keep-all}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 22px 40px}
+  header{display:flex;align-items:center;gap:22px;background:var(--navy);color:#fff;border-radius:26px;padding:26px 30px;position:relative;overflow:hidden}
+  header:after{content:"";position:absolute;right:120px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,.3),transparent 70%)}
+  .ht{flex:1;position:relative;z-index:1}
+  .live{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--navy);background:var(--gold);border-radius:99px;padding:5px 12px}
+  .live i{width:8px;height:8px;border-radius:50%;background:#B42318;animation:bl 1.4s infinite}
+  @keyframes bl{50%{opacity:.25}}
+  h1{font-size:30px;font-weight:800;margin:12px 0 4px}
+  .sub{color:#C9D1E0;font-size:14.5px}
+  .count{position:relative;z-index:1;text-align:center;min-width:150px}
+  .count b{display:block;font-size:64px;line-height:1;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums}
+  .count small{font-size:14px;color:#C9D1E0;font-weight:600}
+  .qr{position:relative;z-index:1;background:#fff;border-radius:16px;padding:8px;text-align:center}
+  .qr img{width:96px;height:96px;display:block}
+  .qr small{display:block;font-size:10.5px;color:var(--gray);font-weight:700;margin-top:2px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:22px 24px}
+  .card.wide{grid-column:1/-1}
+  .card h2{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .card h2 span{font-size:12px;font-weight:800;color:#fff;background:var(--teal);border-radius:8px;padding:3px 8px}
+  .card h2 em{font-style:normal;margin-left:auto;font-size:12px;color:var(--mute);font-weight:600}
+  .row{display:grid;grid-template-columns:150px 1fr 74px;align-items:center;gap:12px;margin:9px 0}
+  .lab{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lab .e{margin-right:6px}
+  .track{height:26px;background:var(--bg);border-radius:9px;overflow:hidden}
+  .fill{height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--teal2));border-radius:9px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .row.top .fill{background:linear-gradient(90deg,#B8901A,var(--gold))}
+  .row.top .lab{color:var(--teal);font-weight:800}
+  .num{text-align:right;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+  .num small{color:var(--mute);font-weight:600;margin-left:3px}
+  /* levels */
+  .lv{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;align-items:end;height:230px}
+  .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .col .n{font-size:20px;font-weight:900;margin-bottom:6px;font-variant-numeric:tabular-nums}
+  .col .bar{width:100%;max-width:120px;height:0;min-height:6px;border-radius:14px 14px 6px 6px;background:var(--mint);transition:height .8s cubic-bezier(.2,.8,.2,1)}
+  .col.top .bar{background:linear-gradient(180deg,var(--gold),#B8901A)}
+  .col:not(.top) .bar{background:linear-gradient(180deg,var(--teal2),var(--teal))}
+  .col .l{margin-top:10px;font-size:13px;font-weight:800;color:var(--teal)}
+  .col .t{font-size:13.5px;font-weight:600;color:var(--gray);text-align:center}
+  .empty{padding:60px 0;text-align:center;color:var(--mute);font-size:16px}
+  .foot{margin-top:16px;text-align:center;font-size:12.5px;color:var(--mute)}
+  .warn{display:none;margin-top:16px;background:var(--cream);border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.6}
+  @media(max-width:760px){
+    header{flex-wrap:wrap;padding:22px}
+    .qr{display:none}
+    .count{min-width:0;text-align:left}
+    .count b{font-size:48px;display:inline}
+    h1{font-size:23px}
+    .grid{grid-template-columns:1fr}
+    .row{grid-template-columns:112px 1fr 62px;gap:8px}
+    .lab{font-size:13px}
+    .lv{height:190px;gap:6px}
+    .col .t{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="ht">
+      <span class="live"><i></i>실시간 결과</span>
+      <h1>우리 선생님들의 피클 활용 레벨</h1>
+      <div class="sub" id="upd">불러오는 중…</div>
+    </div>
+    <div class="count"><b id="cnt">0</b><small>명 참여</small></div>
+    <div class="qr"><img src="../qr.png" alt="설문 QR"><small>아직이라면 참여!</small></div>
+  </header>
+
+  <div class="warn" id="warn">결과를 아직 불러올 수 없어요. 응답 시트의 공유 설정이 <b>‘링크가 있는 모든 사용자 · 뷰어’</b>인지 확인해 주세요.</div>
+
+  <div class="grid">
+    <div class="card wide"><h2><span>Q1</span>피클을 얼마나 써 봤나요?<em>레벨 분포</em></h2><div class="lv" id="lv"></div></div>
+    <div class="card"><h2><span>Q2</span>피클에 맡겨 본 일<em>복수 선택</em></h2><div id="q2"></div></div>
+    <div class="card"><h2><span>Q3</span>업무에 AI를 쓰는 횟수</h2><div id="q3"></div></div>
+    <div class="card"><h2><span>Q4</span>가장 줄이고 싶은 업무</h2><div id="q4"></div></div>
+    <div class="card"><h2><span>Q5</span>피클을 쓸 때 걱정되는 점<em>복수 선택</em></h2><div id="q5"></div></div>
+  </div>
+  <div class="foot">익명 응답 · 10초마다 자동 업데이트 · 나우리교육컨설팅</div>
+</div>
+
+<script>
+const SHEET = "1LS7tj6N1i2hsBoCqm8FKm6uhEp9uZPYs-0hCbMb5vOw", GID = "1672477076";
+const O = {
+  1: [["🌱","처음 들어요","Lv.1"],["👀","이름만 알아요","Lv.2"],["📲","설치만 했어요","Lv.3"],["🙂","가끔 써요","Lv.4"],["🔥","거의 매일 써요","Lv.5"]],
+  2: [["📞","전화 대신 걸기"],["🗓️","예약·예매"],["🛒","쇼핑·주문"],["✉️","메일·일정 정리"],["📄","문서·이미지 만들기"],["🧩","미니앱 만들기"],["➖","아직 없음"]],
+  3: [["⚡","매일"],["📆","주 2~3회"],["🗂️","한 달에 몇 번"],["💤","거의 안 써요"]],
+  4: [["📑","사업계획서·보고서"],["🧾","회의자료"],["🏠","가정통신문·안내문"],["🎨","홍보물"],["☎️","외부 연락·일정 조율"]],
+  5: [["🔒","개인정보"],["⚠️","잘못된 실행"],["🤔","사용법이 어려움"],["🏫","학교 지침"],["😊","걱정 없음"]],
+};
+// build skeleton once
+(function () {
+  document.getElementById("lv").innerHTML = O[1].map(([e, t, l]) =>
+    `<div class="col"><div class="n">0</div><div class="bar"></div><div class="l">${l}</div><div class="t">${e} ${t}</div></div>`).join("");
+  [2, 3, 4, 5].forEach(k => {
+    document.getElementById("q" + k).innerHTML = O[k].map(([e, t]) =>
+      `<div class="row" data-k="${t}"><div class="lab"><span class="e">${e}</span>${t}</div><div class="track"><div class="fill"></div></div><div class="num">0<small>명</small></div></div>`).join("");
+  });
+})();
+
+function tally(rows, col, multi) {
+  const m = {};
+  rows.forEach(r => {
+    const v = r[col]; if (!v) return;
+    (multi ? String(v).split(/,\s*/) : [String(v)]).forEach(x => { x = x.trim(); if (x) m[x] = (m[x] || 0) + 1; });
+  });
+  return m;
+}
+function render(rows) {
+  const n = rows.length;
+  document.getElementById("cnt").textContent = n;
+  const t = new Date();
+  document.getElementById("upd").textContent = n ? `마지막 업데이트 ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}:${String(t.getSeconds()).padStart(2, "0")}` : "아직 응답이 없어요. QR을 찍고 참여해 주세요!";
+  // Q1 columns
+  const c1 = tally(rows, 1, false), max1 = Math.max(1, ...O[1].map(o => c1[o[1]] || 0));
+  const cols = document.querySelectorAll("#lv .col");
+  O[1].forEach((o, i) => {
+    const v = c1[o[1]] || 0, el = cols[i];
+    el.querySelector(".n").textContent = v;
+    el.querySelector(".bar").style.height = (v / max1 * 150) + "px";
+    el.classList.toggle("top", v > 0 && v === max1);
+  });
+  // bar questions
+  [[2, true], [3, false], [4, false], [5, true]].forEach(([k, multi]) => {
+    const c = tally(rows, k, multi), box = document.getElementById("q" + k);
+    const max = Math.max(...O[k].map(o => c[o[1]] || 0));
+    const sorted = [...O[k]].sort((a, b) => (c[b[1]] || 0) - (c[a[1]] || 0));
+    sorted.forEach(o => {
+      const r = box.querySelector(`.row[data-k="${o[1]}"]`), v = c[o[1]] || 0;
+      r.querySelector(".fill").style.width = (n ? v / n * 100 : 0) + "%";
+      r.querySelector(".num").innerHTML = `${v}<small>명</small>`;
+      r.classList.toggle("top", v > 0 && v === max);
+      box.appendChild(r); // reorder by rank
+    });
+  });
+}
+
+let ok = false;
+window.onData = (res) => {
+  try {
+    if (res.status === "error") throw 0;
+    const rows = (res.table.rows || []).map(r => r.c.map(c => c ? (c.v ?? "") : ""))
+      .filter(r => r[1]);
+    ok = true; document.getElementById("warn").style.display = "none";
+    render(rows);
+  } catch (e) { document.getElementById("warn").style.display = "block"; }
+};
+function load() {
+  const old = document.getElementById("jsonp"); if (old) old.remove();
+  const s = document.createElement("script");
+  s.id = "jsonp";
+  s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?gid=${GID}&headers=1&tqx=out:json;responseHandler:onData&_=${Date.now()}`;
+  s.onerror = () => { if (!ok) document.getElementById("warn").style.display = "block"; };
+  document.body.appendChild(s);
+}
+load(); setInterval(load, 10000);
+setTimeout(() => { if (!ok) document.getElementById("warn").style.display = "block"; }, 6000);
+</script>
+</body>
+</html>
