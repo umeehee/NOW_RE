@@ -26,6 +26,12 @@
 [functions."sync-blog-scheduled"]
   schedule = "0 */3 * * *"
 
+# 피클 연수 설문 응답 저장·집계
+[[redirects]]
+  from = "/api/pickle"
+  to = "/.netlify/functions/pickle-survey"
+  status = 200
+
 # SPA(단일 페이지 앱) 라우팅: 그 외 모든 경로는 index.html 로
 [[redirects]]
   from = "/*"

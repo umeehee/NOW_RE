@@ -196,7 +196,9 @@ async function send() {
   const body = new URLSearchParams();
   Q.forEach((q, i) => ans[i].forEach(v => body.append("entry." + q.id, v)));
   try {
-    await fetch(FORM, { method: "POST", mode: "no-cors", body });
+    const r = await fetch("/api/pickle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a: ans }) });
+    if (!r.ok) throw new Error("save failed");
+    fetch(FORM, { method: "POST", mode: "no-cors", body }).catch(() => {}); // 구글 설문지에도 백업
     const [lv, title, tip] = LV[ans[0][0]];
     document.getElementById("lv").textContent = lv;
     document.getElementById("lvTitle").textContent = title;

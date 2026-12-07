@@ -77,7 +77,7 @@
     <div class="qr"><img src="../qr.png" alt="설문 QR"><small>아직이라면 참여!</small></div>
   </header>
 
-  <div class="warn" id="warn">결과를 아직 불러올 수 없어요. 응답 시트의 공유 설정이 <b>‘링크가 있는 모든 사용자 · 뷰어’</b>인지 확인해 주세요.</div>
+  <div class="warn" id="warn">결과를 불러오는 중이에요. 잠시 후 자동으로 다시 시도해요.</div>
 
   <div class="grid">
     <div class="card wide"><h2><span>Q1</span>피클을 얼마나 써 봤나요?<em>레벨 분포</em></h2><div class="lv" id="lv"></div></div>
@@ -86,11 +86,10 @@
     <div class="card"><h2><span>Q4</span>가장 줄이고 싶은 업무</h2><div id="q4"></div></div>
     <div class="card"><h2><span>Q5</span>피클을 쓸 때 걱정되는 점<em>복수 선택</em></h2><div id="q5"></div></div>
   </div>
-  <div class="foot">익명 응답 · 10초마다 자동 업데이트 · 나우리교육컨설팅</div>
+  <div class="foot">익명 응답 · 5초마다 자동 업데이트 · 나우리교육컨설팅</div>
 </div>
 
 <script>
-const SHEET = "1LS7tj6N1i2hsBoCqm8FKm6uhEp9uZPYs-0hCbMb5vOw", GID = "1672477076";
 const O = {
   1: [["🌱","처음 들어요","Lv.1"],["👀","이름만 알아요","Lv.2"],["📲","설치만 했어요","Lv.3"],["🙂","가끔 써요","Lv.4"],["🔥","거의 매일 써요","Lv.5"]],
   2: [["📞","전화 대신 걸기"],["🗓️","예약·예매"],["🛒","쇼핑·주문"],["✉️","메일·일정 정리"],["📄","문서·이미지 만들기"],["🧩","미니앱 만들기"],["➖","아직 없음"]],
@@ -108,12 +107,9 @@ const O = {
   });
 })();
 
-function tally(rows, col, multi) {
+function tally(rows, col) {
   const m = {};
-  rows.forEach(r => {
-    const v = r[col]; if (!v) return;
-    (multi ? String(v).split(/,\s*/) : [String(v)]).forEach(x => { x = x.trim(); if (x) m[x] = (m[x] || 0) + 1; });
-  });
+  rows.forEach(r => (r[col] || []).forEach(x => { m[x] = (m[x] || 0) + 1; }));
   return m;
 }
 function render(rows) {
@@ -122,7 +118,7 @@ function render(rows) {
   const t = new Date();
   document.getElementById("upd").textContent = n ? `마지막 업데이트 ${t.getHours()}:${String(t.getMinutes()).padStart(2, "0")}:${String(t.getSeconds()).padStart(2, "0")}` : "아직 응답이 없어요. QR을 찍고 참여해 주세요!";
   // Q1 columns
-  const c1 = tally(rows, 1, false), max1 = Math.max(1, ...O[1].map(o => c1[o[1]] || 0));
+  const c1 = tally(rows, 1), max1 = Math.max(1, ...O[1].map(o => c1[o[1]] || 0));
   const cols = document.querySelectorAll("#lv .col");
   O[1].forEach((o, i) => {
     const v = c1[o[1]] || 0, el = cols[i];
@@ -132,7 +128,7 @@ function render(rows) {
   });
   // bar questions
   [[2, true], [3, false], [4, false], [5, true]].forEach(([k, multi]) => {
-    const c = tally(rows, k, multi), box = document.getElementById("q" + k);
+    const c = tally(rows, k), box = document.getElementById("q" + k);
     const max = Math.max(...O[k].map(o => c[o[1]] || 0));
     const sorted = [...O[k]].sort((a, b) => (c[b[1]] || 0) - (c[a[1]] || 0));
     sorted.forEach(o => {
@@ -146,25 +142,18 @@ function render(rows) {
 }
 
 let ok = false;
-window.onData = (res) => {
+async function load() {
   try {
-    if (res.status === "error") throw 0;
-    const rows = (res.table.rows || []).map(r => r.c.map(c => c ? (c.v ?? "") : ""))
-      .filter(r => r[1]);
+    const r = await fetch("/api/pickle", { cache: "no-store" });
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    // 함수는 a[0..4] 로 돌려주므로 앞에 빈 칸(시간)을 붙여 1~5번 열로 맞춰요
+    const rows = (d.rows || []).map(x => [x.t, ...x.a]);
     ok = true; document.getElementById("warn").style.display = "none";
     render(rows);
-  } catch (e) { document.getElementById("warn").style.display = "block"; }
-};
-function load() {
-  const old = document.getElementById("jsonp"); if (old) old.remove();
-  const s = document.createElement("script");
-  s.id = "jsonp";
-  s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?gid=${GID}&headers=1&tqx=out:json;responseHandler:onData&_=${Date.now()}`;
-  s.onerror = () => { if (!ok) document.getElementById("warn").style.display = "block"; };
-  document.body.appendChild(s);
+  } catch (e) { if (!ok) document.getElementById("warn").style.display = "block"; }
 }
-load(); setInterval(load, 10000);
-setTimeout(() => { if (!ok) document.getElementById("warn").style.display = "block"; }, 6000);
+load(); setInterval(load, 5000);
 </script>
 </body>
 </html>
