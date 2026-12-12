@@ -613,9 +613,6 @@ ${message || '(기타 요청사항 없음)'}
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
                           referrerPolicy="no-referrer"
                         />
-                        <div className="absolute top-4 right-4 bg-brand-primary text-white px-3 py-1 rounded-full text-[10px] font-black shadow-lg">
-                          ★ 만족도 {cs.satisfaction} / 5.0
-                        </div>
                         <div className="absolute top-4 left-4 bg-slate-900/85 backdrop-blur-xs text-white px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider">
                           {cs.category}
                         </div>

@@ -77,13 +77,8 @@ export default function ReviewModal({ isOpen, onClose, caseStudy }: ReviewModalP
             {/* Content Area */}
             <div className="p-6 md:p-8 overflow-y-auto space-y-6 flex-1">
               {/* Stat Pills */}
-              <div className="grid grid-cols-3 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <div className="text-center flex flex-col items-center">
-                  <Star className="w-5 h-5 text-amber-500 fill-amber-500 mb-1" />
-                  <span className="text-xs text-brand-text-muted">강사 만족도</span>
-                  <span className="text-base font-bold text-brand-text mt-0.5">{caseStudy.satisfaction} / 5.0</span>
-                </div>
-                <div className="text-center flex flex-col items-center border-x border-slate-200">
+              <div className="grid grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                <div className="text-center flex flex-col items-center border-r border-slate-200">
                   <Users className="w-5 h-5 text-brand-primary mb-1" />
                   <span className="text-xs text-brand-text-muted">교육 대상</span>
                   <span className="text-base font-bold text-brand-text mt-0.5">{caseStudy.target}</span>
