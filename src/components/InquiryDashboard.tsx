@@ -760,7 +760,7 @@ export default function InquiryDashboard({
                       />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label className="block text-[10px] font-black text-brand-text-muted">교육 대상군</label>
                         <input
@@ -778,19 +778,6 @@ export default function InquiryDashboard({
                           value={csDuration}
                           onChange={(e) => setCsDuration(e.target.value)}
                           placeholder="예: 1박 2일 (16H)"
-                          className="w-full text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 bg-slate-50 font-bold"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="block text-[10px] font-black text-brand-text-muted">강사 강의 만족도</label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min="1"
-                          max="5"
-                          value={csSatisfaction}
-                          onChange={(e) => setCsSatisfaction(e.target.value)}
-                          placeholder="4.8"
                           className="w-full text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 bg-slate-50 font-bold"
                         />
                       </div>
